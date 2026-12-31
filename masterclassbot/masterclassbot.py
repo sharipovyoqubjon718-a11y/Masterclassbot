@@ -1,16 +1,44 @@
-﻿import os, sqlite3, time, telebot
+import os
+import sqlite3
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+def start_health_server():
+    port = int(os.getenv("PORT", "10000"))
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK")
+        def log_message(self, *args):
+            pass
+    threading.Thread(
+        target=lambda: HTTPServer(("0.0.0.0", port), Handler).serve_forever(),
+        daemon=True,
+    ).start()
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "TOKEN_AZ_BOTFATHER")
 ADMIN_ID = int(os.getenv("ADMIN_ID", "8820954428"))
 PAYMENT_PHONE = "988078169"
 PRICE = "10 сомонӣ"
 EVENT_DATE = "5-уми январ"
-MASTERCLASS_INFO = f"🎬 МАСТЕР-КЛАСС: ВИДЕО БО ЗЕҲНИ СУНЪӢ\n• Сохтани видео бо кумаки ChatGPT ва абзорҳои AI\n• Гирифтани бисёр AI-ҳои премиум ба сурати ройгон/камхарҷ\n• Сана: {EVENT_DATE}\n• Нарх: {PRICE}"
+MASTERCLASS_INFO = (
+    f"🎬 МАСТЕР-КЛАСС: ВИДЕО БО ЗЕҲНИ СУНЪӢ\n"
+    f"• Сохтани видео бо кумаки ChatGPT ва абзорҳои AI\n"
+    f"• Гирифтани бисёр AI-ҳои премиум ба сурати ройгон/камхарҷ\n"
+    f"• Сана: {EVENT_DATE}\n"
+    f"• Нарх: {PRICE}"
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.getenv("DB_PATH", os.path.join(BASE_DIR, "masterclass_clean.db"))
-os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+db_dir = os.path.dirname(DB_PATH)
+if db_dir:
+    os.makedirs(db_dir, exist_ok=True)
+
 conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
 cur = conn.cursor()
 cur.execute("CREATE TABLE IF NOT EXISTS users (chat_id INTEGER PRIMARY KEY, username TEXT, full_name TEXT, step TEXT DEFAULT 'start', status TEXT DEFAULT 'new')")
@@ -128,4 +156,5 @@ def on_text(m):
 
 if __name__ == "__main__":
     print(f"Bot started. ADMIN_ID={ADMIN_ID}, DB={DB_PATH}")
+    start_health_server()
     bot.infinity_polling(skip_pending=True)
